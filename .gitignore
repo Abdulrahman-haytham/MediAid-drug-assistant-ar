@@ -63,3 +63,6 @@ PHASE2_IMPLEMENTATION_REPORT_AR.md
 
 DOC-20260310-WA0014._
 DOC-20260310-WA0013._
+
+# VPS packaging (moved non-essential files)
+/vps_unused/

@@ -24,6 +24,13 @@ async function bootstrap() {
     credentials: true,
   });
 
+  const httpServer = app.getHttpAdapter().getInstance();
+  if (httpServer?.get) {
+    httpServer.get('/favicon.ico', (_req: any, res: any) => {
+      res.status(204).end();
+    });
+  }
+
   const config = new DocumentBuilder()
     .setTitle('MediAid API')
     .setDescription(

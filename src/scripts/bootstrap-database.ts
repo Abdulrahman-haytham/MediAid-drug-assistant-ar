@@ -12,11 +12,46 @@ type ExecutedMigration = {
   timestamp: number;
 };
 
+async function initializeWithRetry(dataSource: DataSource) {
+  const maxAttempts = Number(process.env.DB_CONNECT_RETRY_ATTEMPTS) || 30;
+  const delayMs = Number(process.env.DB_CONNECT_RETRY_DELAY_MS) || 1000;
+
+  let lastError: unknown;
+
+  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+    try {
+      await dataSource.initialize();
+      return;
+    } catch (error) {
+      lastError = error;
+      const message = error instanceof Error ? error.message : String(error);
+      const isRetryable =
+        message.includes('ECONNREFUSED') ||
+        message.includes('Connection terminated') ||
+        message.includes('the database system is starting up') ||
+        message.includes('could not connect to server');
+
+      if (!isRetryable || attempt === maxAttempts) {
+        throw error;
+      }
+
+      console.log(
+        `[db:bootstrap] Database not ready yet (attempt ${attempt}/${maxAttempts}). Retrying in ${delayMs}ms...`,
+      );
+      await new Promise((resolve) => setTimeout(resolve, delayMs));
+    }
+  }
+
+  throw lastError instanceof Error
+    ? lastError
+    : new Error('Failed to initialize database connection');
+}
+
 async function bootstrapDatabase() {
   const dataSource = AppDataSource as DataSource;
 
   try {
-    await dataSource.initialize();
+    await initializeWithRetry(dataSource);
 
     const queryRunner = dataSource.createQueryRunner();
 
@@ -102,12 +137,19 @@ async function baselineCurrentMigrations(
     return;
   }
 
-  await queryRunner.manager
-    .createQueryBuilder()
-    .insert()
-    .into(MIGRATIONS_TABLE_NAME)
-    .values(migrationsToInsert)
-    .execute();
+  const values: Array<string | number> = [];
+  const placeholders = migrationsToInsert
+    .map((migration, index) => {
+      const base = index * 2;
+      values.push(migration.timestamp, migration.name);
+      return `($${base + 1}, $${base + 2})`;
+    })
+    .join(', ');
+
+  await queryRunner.query(
+    `INSERT INTO "${MIGRATIONS_TABLE_NAME}" ("timestamp", "name") VALUES ${placeholders}`,
+    values,
+  );
 }
 
 async function getExecutedMigrations(

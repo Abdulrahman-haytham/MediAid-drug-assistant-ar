@@ -11,3 +11,11 @@ server.err.log
 npm-debug.log*
 pnpm-debug.log*
 .pnpm-store
+
+bot/
+MediAid-drug-assistant-ar/
+vps_unused/
+
+**/.venv/
+**/__pycache__/
+**/*.pyc

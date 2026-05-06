@@ -12,6 +12,8 @@ export class AiBotService {
   ) {}
 
   async chat(payload: { question: string; chat_history?: any[] }) {
+    const failOpen =
+      String(this.configService.get('AI_BOT_FAIL_OPEN') ?? 'true') === 'true';
     const ms =
       Number(this.configService.get('AI_BOT_TIMEOUT_MS')) > 0
         ? Number(this.configService.get('AI_BOT_TIMEOUT_MS'))
@@ -22,11 +24,19 @@ export class AiBotService {
         this.client.send('bot.chat', payload).pipe(timeout(ms)),
       );
     } catch (e) {
+      if (failOpen) {
+        return {
+          available: false,
+          error: 'AI bot service is unavailable',
+        };
+      }
       throw new ServiceUnavailableException('AI bot service is unavailable');
     }
   }
 
   async rebuildIndex() {
+    const failOpen =
+      String(this.configService.get('AI_BOT_FAIL_OPEN') ?? 'true') === 'true';
     const ms =
       Number(this.configService.get('AI_BOT_REBUILD_TIMEOUT_MS')) > 0
         ? Number(this.configService.get('AI_BOT_REBUILD_TIMEOUT_MS'))
@@ -37,8 +47,13 @@ export class AiBotService {
         this.client.send('bot.rebuild_index', {}).pipe(timeout(ms)),
       );
     } catch (e) {
+      if (failOpen) {
+        return {
+          available: false,
+          error: 'AI bot rebuild is unavailable',
+        };
+      }
       throw new ServiceUnavailableException('AI bot rebuild is unavailable');
     }
   }
 }
-
